@@ -28,11 +28,16 @@ GoatBar is a tiny macOS menu bar app that shows GoatCounter page views for the l
 - **API Token** is stored in **Keychain** (you’ll see a system prompt the first time the app accesses the token).
 - The app is **sandboxed**, and requires **Outgoing Network Connections** permission to call the GoatCounter API.
 
+## Privacy
+
+- GoatBar does not collect or send any analytics of its own.
+- It only reads your GoatCounter stats using your API token.
+
 ## Build & Run
 
 ### Requirements
 
-- macOS 15+ (Sequoia)
+- macOS 15.6+ (Sequoia)
 - Xcode 15+ (or newer)
 
 ### Steps
