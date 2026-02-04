@@ -1,0 +1,55 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+*.xcuserdatad/
+*.xccheckout
+*.xcscmblueprint
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.swp
+
+# Swift Package Manager
+.build/
+Package.resolved
+
+# SwiftPM/Xcode integration
+.swiftpm/xcode/package.xcworkspace/xcuserdata/
+
+# Xcode user-specific settings
+xcuserdata/
+
+# Logs
+*.log
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/
+fastlane/test_output/
+
+# Dependency managers
+Carthage/Build/
+
+# Temporary files
+*.tmp
+*.temp
+
+# Environment
+.env
+.env.*
+
+# Keychain exports
+*.p12
+*.cer
+
+# Local secrets
+*.secret
