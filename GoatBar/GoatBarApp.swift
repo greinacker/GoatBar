@@ -170,12 +170,39 @@ final class AppState: ObservableObject {
         errorMessage = message
     }
 
-    private static func formatNumber(_ value: Int) -> String {
+    static func formatNumber(_ value: Int) -> String {
+        if value <= 999 {
+            return "\(value)"
+        }
+
+        if value <= 9_999 {
+            let formatter = NumberFormatter()
+            formatter.locale = .current
+            formatter.numberStyle = .decimal
+            formatter.minimumFractionDigits = 0
+            formatter.maximumFractionDigits = 0
+            formatter.usesGroupingSeparator = true
+            return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        }
+
+        if value < 1_000_000 {
+            return formatCompactNumber(value, divisor: 1_000, suffix: "K")
+        }
+
+        return formatCompactNumber(value, divisor: 1_000_000, suffix: "M")
+    }
+
+    private static func formatCompactNumber(_ value: Int, divisor: Double, suffix: String) -> String {
         let formatter = NumberFormatter()
+        formatter.locale = .current
         formatter.numberStyle = .decimal
-        formatter.groupingSeparator = ","
-        formatter.usesGroupingSeparator = true
-        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        formatter.usesGroupingSeparator = false
+        formatter.minimumFractionDigits = 1
+        formatter.maximumFractionDigits = 1
+
+        let scaled = floor((Double(value) / divisor) * 10) / 10
+        let formatted = formatter.string(from: NSNumber(value: scaled)) ?? "\(scaled)"
+        return "\(formatted)\(suffix)"
     }
 }
 
@@ -202,4 +229,3 @@ struct MenuBarIconView: View {
         return image
     }
 }
-
