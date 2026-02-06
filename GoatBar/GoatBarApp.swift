@@ -212,6 +212,8 @@ final class AppState: ObservableObject {
 }
 
 struct HourlyBarChartView: View {
+    @State private var appearanceVersion = 0
+    @State private var isDarkMode = false
     let values: [Int]
     private let barSpacing: CGFloat = 1
     private let chartSize = CGSize(width: 180, height: 22)
@@ -221,6 +223,18 @@ struct HourlyBarChartView: View {
             .interpolation(.none)
             .frame(width: chartSize.width, height: chartSize.height, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .onAppear {
+                updateAppearanceMode()
+            }
+            .onReceive(
+                DistributedNotificationCenter.default().publisher(
+                    for: Notification.Name("AppleInterfaceThemeChangedNotification")
+                )
+            ) { _ in
+                updateAppearanceMode()
+                appearanceVersion += 1
+            }
+            .id(appearanceVersion)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Pageviews by hour for the last 24 hours")
     }
@@ -235,7 +249,6 @@ struct HourlyBarChartView: View {
         let barAreaHeight = max(chartSize.height - 1, 1)
         let totalSpacing = barSpacing * CGFloat(max(barValues.count - 1, 0))
         let barWidth = max((chartSize.width - totalSpacing) / CGFloat(barValues.count), 1)
-        let isDarkMode = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let barColor = isDarkMode
             ? NSColor(calibratedWhite: 1.0, alpha: 0.60)
             : NSColor(calibratedWhite: 0.0, alpha: 0.45)
@@ -258,6 +271,17 @@ struct HourlyBarChartView: View {
         image.unlockFocus()
         image.isTemplate = false
         return image
+    }
+
+    private func updateAppearanceMode() {
+        let globalDomain = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)
+        if let style = globalDomain?["AppleInterfaceStyle"] as? String {
+            isDarkMode = style.caseInsensitiveCompare("Dark") == .orderedSame
+            return
+        }
+
+        let appearance = NSApp?.effectiveAppearance ?? NSAppearance(named: .aqua)
+        isDarkMode = appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 }
 
