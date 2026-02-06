@@ -235,8 +235,13 @@ struct HourlyBarChartView: View {
         let barAreaHeight = max(chartSize.height - 1, 1)
         let totalSpacing = barSpacing * CGFloat(max(barValues.count - 1, 0))
         let barWidth = max((chartSize.width - totalSpacing) / CGFloat(barValues.count), 1)
-        let barColor = NSColor(calibratedWhite: 0.0, alpha: 0.45)
-        let lineColor = NSColor(calibratedWhite: 0.0, alpha: 0.30)
+        let isDarkMode = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let barColor = isDarkMode
+            ? NSColor(calibratedWhite: 1.0, alpha: 0.60)
+            : NSColor(calibratedWhite: 0.0, alpha: 0.45)
+        let lineColor = isDarkMode
+            ? NSColor(calibratedWhite: 1.0, alpha: 0.45)
+            : NSColor(calibratedWhite: 0.0, alpha: 0.30)
 
         for (index, value) in barValues.enumerated() {
             guard value > 0 else { continue }
