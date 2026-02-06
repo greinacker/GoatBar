@@ -6,25 +6,103 @@ struct Config: Codable {
 }
 
 struct TotalResponse: Decodable {
+    // Response shape reference: docs/goatcounter-api-sample.md
     let total: Int
     let totalEvents: Int
+    let stats: [DailyStats]
 
     private enum CodingKeys: String, CodingKey {
         case total
         case totalEvents = "total_events"
+        case stats
     }
+
+    struct DailyStats: Decodable {
+        let day: String
+        let hourly: [Int]
+        let daily: Int
+    }
+
+    func hourlyValues(start: Date, end: Date, calendar: Calendar = .current) -> [Int] {
+        Self.hourlyValues(from: stats, start: start, end: end, calendar: calendar)
+    }
+
+    static func hourlyValues(from stats: [DailyStats], start: Date, end: Date, calendar: Calendar = .current) -> [Int] {
+        guard end > start else {
+            return []
+        }
+
+        let hourCount = Int(end.timeIntervalSince(start) / 3600)
+        guard hourCount > 0 else {
+            return []
+        }
+
+        let groupedByDay = stats.reduce(into: [String: [Int]]()) { partialResult, dayStats in
+            partialResult[dayStats.day] = dayStats.hourly
+        }
+        let dayFormatter = DateFormatter()
+        dayFormatter.calendar = calendar
+        dayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        dayFormatter.timeZone = calendar.timeZone
+        dayFormatter.dateFormat = "yyyy-MM-dd"
+
+        var values: [Int] = []
+        values.reserveCapacity(hourCount)
+
+        for offset in 0..<hourCount {
+            guard let hourDate = calendar.date(byAdding: .hour, value: offset, to: start) else {
+                values.append(0)
+                continue
+            }
+
+            let dayKey = dayFormatter.string(from: hourDate)
+            let hourIndex = calendar.component(.hour, from: hourDate)
+            let value = groupedByDay[dayKey].flatMap { hourly in
+                guard hourly.indices.contains(hourIndex) else {
+                    return nil
+                }
+                return hourly[hourIndex]
+            } ?? 0
+
+            values.append(max(0, value))
+        }
+
+        return values
+    }
+}
+
+struct TotalFetchResult {
+    let totalPageviews: Int
+    let hourlyPageviews: [Int]
 }
 
 struct GoatCounterClient {
     let config: Config
 
-    func fetchTotal() async throws -> TotalResponse {
+    func fetchTotal() async throws -> TotalFetchResult {
         guard let baseURL = URL(string: config.apiBaseUrl) else {
             throw GoatCounterError.invalidBaseURL
         }
 
-        let start = DateRange.last24HoursStart(now: Date())
+        let window = DateRange.last24HoursWindow(now: Date())
+        let response = try await fetchTotal(
+            baseURL: baseURL,
+            start: window.requestStart,
+            end: window.requestEnd
+        )
+        let hourlyPageviews = response.hourlyValues(
+            start: window.chartStartDate,
+            end: window.chartEndDate
+        )
+        let totalPageviews = hourlyPageviews.reduce(0, +)
 
+        return TotalFetchResult(
+            totalPageviews: totalPageviews,
+            hourlyPageviews: hourlyPageviews
+        )
+    }
+
+    private func fetchTotal(baseURL: URL, start: String, end: String) async throws -> TotalResponse {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             throw GoatCounterError.invalidBaseURL
         }
@@ -40,6 +118,7 @@ struct GoatCounterClient {
 
         components.queryItems = [
             URLQueryItem(name: "start", value: start),
+            URLQueryItem(name: "end", value: end),
         ]
 
         guard let url = components.url else {
@@ -101,14 +180,45 @@ enum GoatCounterError: LocalizedError {
 }
 
 struct DateRange {
-    static func last24HoursStart(now: Date = Date()) -> String {
-        let startDate = Calendar.current.date(byAdding: .hour, value: -24, to: now) ?? now
+    struct Window {
+        let chartStartDate: Date
+        let chartEndDate: Date
+        let requestStartDate: Date
+        let requestEndDate: Date
+        let chartStart: String
+        let chartEnd: String
+        let requestStart: String
+        let requestEnd: String
+    }
+
+    static func last24HoursWindow(now: Date = Date(), calendar: Calendar = .current) -> Window {
+        let chartEndDate = roundedUpToHour(now: now, calendar: calendar)
+        let chartStartDate = chartEndDate.addingTimeInterval(-24 * 60 * 60)
+        let requestStartDate = calendar.startOfDay(for: chartStartDate)
+        let requestEndDate = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: chartEndDate)) ?? chartEndDate
 
         let formatter = ISO8601DateFormatter()
-        formatter.timeZone = .current
+        formatter.timeZone = calendar.timeZone
         formatter.formatOptions = [.withInternetDateTime, .withTimeZone]
 
-        return formatter.string(from: startDate)
+        return Window(
+            chartStartDate: chartStartDate,
+            chartEndDate: chartEndDate,
+            requestStartDate: requestStartDate,
+            requestEndDate: requestEndDate,
+            chartStart: formatter.string(from: chartStartDate),
+            chartEnd: formatter.string(from: chartEndDate),
+            requestStart: formatter.string(from: requestStartDate),
+            requestEnd: formatter.string(from: requestEndDate)
+        )
+    }
+
+    private static func roundedUpToHour(now: Date, calendar: Calendar) -> Date {
+        let hourStart = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        if now.timeIntervalSince(hourStart) < 0.001 {
+            return hourStart
+        }
+        return calendar.date(byAdding: .hour, value: 1, to: hourStart) ?? now
     }
 }
 

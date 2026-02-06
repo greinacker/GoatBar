@@ -17,6 +17,9 @@ struct GoatBarApp: App {
     var body: some Scene {
         MenuBarExtra {
             VStack(alignment: .leading, spacing: 8) {
+                HourlyBarChartView(values: state.hourlyPageviews)
+                    .frame(maxWidth: .infinity)
+
                 if let lastUpdated = state.lastUpdated {
                     Text("Last updated: \(state.format(date: lastUpdated))")
                         .font(.caption)
@@ -84,6 +87,7 @@ final class AppState: ObservableObject {
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var errorMessage: String?
     @Published private(set) var siteURL: URL?
+    @Published private(set) var hourlyPageviews: [Int] = Array(repeating: 0, count: 24)
 
     @Published private(set) var baseURL: String
     @Published private(set) var apiToken: String
@@ -156,8 +160,8 @@ final class AppState: ObservableObject {
         do {
             let config = Config(apiBaseUrl: trimmedBaseURL, apiToken: trimmedToken)
             let result = try await GoatCounterClient(config: config).fetchTotal()
-            let pageviews = max(0, result.total - result.totalEvents)
-            labelText = Self.formatNumber(pageviews)
+            labelText = Self.formatNumber(result.totalPageviews)
+            hourlyPageviews = result.hourlyPageviews
             lastUpdated = Date()
             errorMessage = nil
         } catch {
@@ -167,6 +171,7 @@ final class AppState: ObservableObject {
 
     private func updateError(_ message: String) {
         labelText = "—"
+        hourlyPageviews = Array(repeating: 0, count: 24)
         errorMessage = message
     }
 
@@ -203,6 +208,51 @@ final class AppState: ObservableObject {
         let scaled = floor((Double(value) / divisor) * 10) / 10
         let formatted = formatter.string(from: NSNumber(value: scaled)) ?? "\(scaled)"
         return "\(formatted)\(suffix)"
+    }
+}
+
+struct HourlyBarChartView: View {
+    let values: [Int]
+    private let barSpacing: CGFloat = 1
+    private let chartSize = CGSize(width: 180, height: 22)
+
+    var body: some View {
+        Image(nsImage: makeChartImage())
+            .interpolation(.none)
+            .frame(width: chartSize.width, height: chartSize.height, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Pageviews by hour for the last 24 hours")
+    }
+
+    private func makeChartImage() -> NSImage {
+        let image = NSImage(size: chartSize)
+        image.lockFocus()
+
+        let barValues = values.isEmpty ? Array(repeating: 0, count: 24) : values
+        let maxValue = max(barValues.max() ?? 0, 1)
+        let baselineY: CGFloat = 0
+        let barAreaHeight = max(chartSize.height - 1, 1)
+        let totalSpacing = barSpacing * CGFloat(max(barValues.count - 1, 0))
+        let barWidth = max((chartSize.width - totalSpacing) / CGFloat(barValues.count), 1)
+        let barColor = NSColor(calibratedWhite: 0.0, alpha: 0.45)
+        let lineColor = NSColor(calibratedWhite: 0.0, alpha: 0.30)
+
+        for (index, value) in barValues.enumerated() {
+            guard value > 0 else { continue }
+            let ratio = CGFloat(value) / CGFloat(maxValue)
+            let barHeight = max(1, barAreaHeight * ratio)
+            let x = CGFloat(index) * (barWidth + barSpacing)
+            barColor.setFill()
+            NSBezierPath(rect: CGRect(x: x, y: baselineY + 1, width: barWidth, height: barHeight)).fill()
+        }
+
+        lineColor.setFill()
+        NSBezierPath(rect: CGRect(x: 0, y: baselineY, width: chartSize.width, height: 1)).fill()
+
+        image.unlockFocus()
+        image.isTemplate = false
+        return image
     }
 }
 

@@ -16,6 +16,7 @@ GoatBar is a tiny macOS menu bar app that shows GoatCounter page views for the l
 
 - The menu bar displays the last 24 hours of page views.
 - Click the menu bar icon to:
+  - View an hourly chart for the last 24 hours
   - Refresh now
   - Open the GoatCounter dashboard
   - Open Settings to enter your Base URL and API token
@@ -55,6 +56,10 @@ GoatBar is a tiny macOS menu bar app that shows GoatCounter page views for the l
 - Click **Save** to trigger a refresh.
 
 - On a fresh clone, Xcode may prompt you to select a **Development Team** for signing. This is normal for sandboxed macOS apps.
+
+### GoatCounter API
+
+- API request/response sample: [`docs/goatcounter-api-sample.md`](docs/goatcounter-api-sample.md)
 
 ## Contributing
 
